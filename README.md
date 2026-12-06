@@ -12,6 +12,13 @@ A single-page flash card trainer for reading piano notes. Each card shows a few 
 
 ## Buttons
 
+### Top of the page
+
+| Button | What it does |
+| --- | --- |
+| **Settings** | Opens the settings panel; **Done**, the Esc key or a tap outside closes it. On a tall screen (a tablet held upright, for example) the settings are shown under the buttons instead and this button is hidden. |
+| **Full screen** | Fills the whole screen with the page; press again (**Exit full screen**) to leave. Hidden in browsers that do not support it and in the Android app, which is always full screen. |
+
 ### Under the card
 
 | Button | What it does |
@@ -37,10 +44,32 @@ A single-page flash card trainer for reading piano notes. Each card shows a few 
 
 Settings are remembered in the browser between visits.
 
+## Screen fit and offline use
+
+The page fills exactly one screen: the card grows or shrinks to use the free space, so on a tablet nothing needs scrolling. Everything it needs (the VexFlow notation library and the fonts) is in this repository, so there are no outside downloads. After the first visit the web page also works offline, and it can be installed to the home screen from the browser menu.
+
 ## Running it
 
-It is one file, `index.html`, with no build step. Open it in a browser, or serve the folder with any static web server. It needs an internet connection the first time to load the music notation library (VexFlow) and fonts from their CDNs.
+The page is one file, `index.html`, plus the `vendor/` and `fonts/` folders, with no build step. Serve the folder with any static web server, for example `python3 -m http.server`, and open it in a browser.
+
+## Android app (APK)
+
+The `android/` folder is a [Capacitor](https://capacitorjs.com/) project that wraps the same `index.html`. The app runs full screen, keeps the screen on, and works without a network.
+
+You need Node.js 18 or newer, JDK 17, and the Android SDK (platform 34, build-tools 34). Then:
+
+```sh
+npm install
+echo "sdk.dir=/path/to/Android/Sdk" > android/local.properties
+npm run apk
+```
+
+The APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`. It is a debug build: fine for installing on your own devices, not signed for the Play Store.
+
+After changing `index.html`, run `npm run apk` again; it copies the page into the app before building.
 
 ## License
 
 [MIT](LICENSE)
+
+Bundled third-party files keep their own licenses: [VexFlow](https://github.com/0xfe/vexflow) (MIT), and the fonts [Atkinson Hyperlegible](https://fonts.google.com/specimen/Atkinson+Hyperlegible) and [Bricolage Grotesque](https://fonts.google.com/specimen/Bricolage+Grotesque) (SIL Open Font License 1.1).

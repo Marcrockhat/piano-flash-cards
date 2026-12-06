@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Piano Note Flash Cards</string>
+    <string name="title_activity_main">Piano Note Flash Cards</string>
+    <string name="package_name">com.marcrockhat.pianoflashcards</string>
+    <string name="custom_url_scheme">com.marcrockhat.pianoflashcards</string>
+</resources>
