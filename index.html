@@ -2,19 +2,24 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Piano Note Flash Cards</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:wght@600;800&display=swap" rel="stylesheet">
 <style>
-/* Layout idea: one paper flash card on top, big transport buttons under it, settings in a grid below. */
+/* Layout idea: the page fills exactly one screen. The paper flash card on top grows to use the free space, big transport
+   buttons sit under it. Settings sit below when the screen is tall enough, otherwise they open as a panel. */
 :root{--bg:#e9eef3;--surface:#ffffff;--ink:#16202b;--muted:#566676;--line:#cfd8e1;--accent:#0b7a75;--on-accent:#ffffff;--hl:#ffcf4a;--paper:#fffdf6;--paper-ink:#1b1b1b;
 --display:"Bricolage Grotesque","Trebuchet MS",sans-serif;--body:"Atkinson Hyperlegible",system-ui,sans-serif}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10161c;--surface:#1a232c;--ink:#e8eef3;--muted:#9aa9b7;--line:#2e3b47;--accent:#3fc1b9;--on-accent:#06201f;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#10161c;--surface:#1a232c;--ink:#e8eef3;--muted:#9aa9b7;--line:#2e3b47;--accent:#3fc1b9;--on-accent:#06201f;color-scheme:dark}
 *{box-sizing:border-box}
+html,body{height:100%}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.45 var(--body);-webkit-tap-highlight-color:transparent}
-main{max-width:1000px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:16px}
+main{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:12px;height:100vh;height:100dvh;
+  padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+body.show-settings{overflow:hidden}
 button{font:inherit;color:inherit;cursor:pointer}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -24,19 +29,29 @@ button{font:inherit;color:inherit;cursor:pointer}
 <main>
 
 <style>
-header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{display:flex;align-items:center;gap:12px;flex:none}
 h1{font:800 26px/1.1 var(--display);margin:0;text-wrap:balance}
 header p{margin:0;color:var(--muted)}
+.hbtns{margin-left:auto;display:flex;gap:8px;flex:none}
+.hbtn{min-height:44px;padding:6px 14px;border-radius:12px;border:2px solid var(--line);background:var(--surface);font:800 16px/1.1 var(--display);white-space:nowrap}
+@media (max-width:900px){header p{display:none}}
+@media (max-width:560px){h1{font-size:20px}.hbtn{padding:6px 10px;font-size:15px}}
 </style>
 <header>
   <h1>Piano Note Flash Cards</h1>
   <p>Read the card, then play it on the piano.</p>
+  <div class="hbtns">
+    <button class="hbtn" id="btnSettings" type="button" aria-haspopup="dialog">Settings</button>
+    <button class="hbtn" id="btnFull" type="button" hidden>Full screen</button>
+  </div>
 </header>
 
 <style>
-.card{background:var(--paper);color:var(--paper-ink);border-radius:18px;border:1px solid var(--line);box-shadow:0 6px 18px rgba(0,0,0,.10);padding:14px 14px 12px}
-.stage{position:relative}
-#staff{position:relative;z-index:1;min-height:150px}
+.card{background:var(--paper);color:var(--paper-ink);border-radius:18px;border:1px solid var(--line);box-shadow:0 6px 18px rgba(0,0,0,.10);padding:14px 14px 12px;
+  flex:1 1 0;min-height:290px;display:flex;flex-direction:column}
+.stage{position:relative;flex:1 1 0;min-height:110px;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
+#staff{position:relative;z-index:1}
+#labels,#keys,.status{flex:none}
 #staff svg{display:block}
 #cursor{position:absolute;top:0;bottom:0;width:52px;margin-left:-26px;background:var(--hl);opacity:.55;border-radius:12px;z-index:0;display:none}
 #labels{position:relative;height:74px;margin-top:2px}
@@ -60,7 +75,7 @@ header p{margin:0;color:var(--muted)}
 #statusText{font-size:18px}
 </style>
 <section class="card" aria-label="Flash card">
-  <div class="stage">
+  <div class="stage" id="stage">
     <div id="cursor"></div>
     <div id="staff"></div>
     <div id="loadError">The music notation could not load. Check the internet connection and reload the page.</div>
@@ -74,7 +89,7 @@ header p{margin:0;color:var(--muted)}
 </section>
 
 <style>
-.transport{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+.transport{flex:none;display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
 .transport button{min-height:60px;border-radius:14px;border:2px solid var(--line);background:var(--surface);font:800 18px/1.1 var(--display);padding:8px}
 .transport .primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .transport button[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
@@ -93,7 +108,18 @@ header p{margin:0;color:var(--muted)}
 </section>
 
 <style>
-.settings{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 24px}
+.settings-wrap{position:fixed;inset:0;z-index:20;display:none;background:rgba(10,16,22,.6);padding:16px;overflow:auto}
+body.show-settings .settings-wrap{display:flex}
+.settings{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 24px;width:100%;max-width:900px;margin:auto}
+.settings-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.settings-head h2{font:800 22px/1.1 var(--display);margin:0;color:var(--ink);text-transform:none;letter-spacing:0}
+.settings-head .hbtn{background:var(--accent);border-color:var(--accent);color:var(--on-accent);min-width:96px}
+/* tall screens: room for the settings under the buttons, so no panel */
+@media (min-height:1000px) and (min-width:700px){
+  .settings-wrap{position:static;display:block;background:none;padding:0;overflow:visible;flex:none}
+  .settings{max-width:none}
+  .settings-head,#btnSettings{display:none}
+}
 @media (max-width:640px){.settings{grid-template-columns:1fr}}
 .field h2{font:600 15px/1.2 var(--display);margin:0 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
 .row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -108,7 +134,12 @@ input[type=range]{flex:1;min-width:140px;height:40px;accent-color:var(--accent)}
 .opt[aria-pressed="true"] small{color:inherit;opacity:.9}
 .wide{grid-column:1/-1}
 </style>
+<div class="settings-wrap" id="settingsWrap">
 <section class="settings" aria-label="Settings">
+  <div class="settings-head wide">
+    <h2>Settings</h2>
+    <button class="hbtn" id="btnDone" type="button">Done</button>
+  </div>
   <div class="field">
     <h2>Notes on the card</h2>
     <div class="row">
@@ -165,6 +196,7 @@ input[type=range]{flex:1;min-width:140px;height:40px;accent-color:var(--accent)}
     </div>
   </div>
 </section>
+</div>
 
 </main>
 <script src="https://cdn.jsdelivr.net/npm/vexflow@4.2.2/build/cjs/vexflow.js"></script>
@@ -270,11 +302,13 @@ function render(){
   var host=$('staff'), labels=$('labels');
   host.innerHTML='';labels.innerHTML='';xs=[];
   if(!window.Vex||!Vex.Flow){$('loadError').style.display='block';return;}
+  drawKeys();
   var VF=Vex.Flow, n=card.length;
-  var W=host.clientWidth||600;
+  var W=host.clientWidth||600, availH=$('stage').clientHeight||437;
+  lastW=W;lastH=availH;
   var ksN=Math.abs(KEYS[state.tr][2]);
   var logicalW=Math.max(300,110+ksN*11+n*72);
-  var s=Math.min(2.4,W/logicalW);
+  var s=Math.min(2.4,W/logicalW,Math.max(0.55,availH/182));
   var H=Math.round(182*s);
   var r=new VF.Renderer(host,VF.Renderer.Backends.SVG);
   r.resize(W,H);
@@ -311,9 +345,9 @@ function render(){
     el.innerHTML='<b>'+d.label+'</b><small>'+d.name+' note</small><span class="nm">'+names[i]+'</span>';
     labels.appendChild(el);
   });
+  $('cursor').style.top=host.offsetTop+'px';$('cursor').style.bottom='auto';$('cursor').style.height=H+'px';
   $('cursor').style.width=Math.round(30*s)+'px';
   $('cursor').style.marginLeft=(-Math.round(15*s))+'px';
-  drawKeys();
 }
 
 /* piano picture with a numbered dot on each key to press */
@@ -326,7 +360,7 @@ function drawKeys(){
   if(hi-lo<23)hi=lo+23;
   var WH=[0,2,4,5,7,9,11], whiteX={}, nW=0, m;
   for(m=lo;m<=hi;m++){if(WH.indexOf(m%12)>=0){whiteX[m]=nW;nW++;}}
-  var W=host.clientWidth||600, ww=Math.min(58,W/nW), hgt=Math.min(160,ww*4.2);
+  var W=host.clientWidth||600, ww=Math.min(58,W/nW), hgt=Math.min(160,ww*4.2,Math.max(90,window.innerHeight*0.2));
   var bw=ww*0.6, bh=hgt*0.62, total=ww*nW;
   var where={};
   ms.forEach(function(v,i){(where[v]=where[v]||[]).push(i+1);});
@@ -353,7 +387,7 @@ function drawKeys(){
 function setKeys(on){
   state.keys=on;
   $('btnKeys').setAttribute('aria-pressed',on?'true':'false');
-  drawKeys();
+  render();
 }
 
 function setNames(on){
@@ -505,13 +539,46 @@ $('btnRandom').addEventListener('click',function(){
   save();syncUI();newCard();
 });
 
-var rz=0,lastW=0;
-window.addEventListener('resize',function(){
-  clearTimeout(rz);
-  rz=setTimeout(function(){var w=$('staff').clientWidth;if(w!==lastW){lastW=w;stop();render();}},150);
-});
+/* settings panel (only a panel when the screen is too short to show the settings under the buttons) */
+function setPanel(on){
+  document.body.classList.toggle('show-settings',on);
+  if(on)$('btnDone').focus();else $('btnSettings').focus();
+}
+$('btnSettings').addEventListener('click',function(){setPanel(true);});
+$('btnDone').addEventListener('click',function(){setPanel(false);});
+$('settingsWrap').addEventListener('click',function(e){if(e.target===this)setPanel(false);});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&document.body.classList.contains('show-settings'))setPanel(false);});
 
-function boot(){syncUI();newCard();lastW=$('staff').clientWidth;}
+/* full screen (the Android app is always full screen, so no button there) */
+(function(){
+  var el=document.documentElement, b=$('btnFull');
+  var req=el.requestFullscreen||el.webkitRequestFullscreen, exit=document.exitFullscreen||document.webkitExitFullscreen;
+  var isApp=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
+  if(!req||!exit||isApp)return;
+  function cur(){return document.fullscreenElement||document.webkitFullscreenElement;}
+  function sync(){b.textContent=cur()?'Exit full screen':'Full screen';}
+  b.hidden=false;
+  b.addEventListener('click',function(){
+    try{var p=cur()?exit.call(document):req.call(el);if(p&&p.catch)p.catch(function(){});}catch(e){}
+  });
+  document.addEventListener('fullscreenchange',sync);
+  document.addEventListener('webkitfullscreenchange',sync);
+})();
+
+/* redraw when the card's free space changes */
+var rz=0,lastW=0,lastH=0;
+function onResize(){
+  clearTimeout(rz);
+  rz=setTimeout(function(){
+    var w=$('staff').clientWidth,h=$('stage').clientHeight;
+    if(w!==lastW){stop();render();}
+    else if(Math.abs(h-lastH)>2)render();
+  },150);
+}
+window.addEventListener('resize',onResize);
+if(window.ResizeObserver)new ResizeObserver(onResize).observe($('stage'));
+
+function boot(){syncUI();newCard();}
 if(window.Vex&&Vex.Flow)boot();
 else{
   var s2=document.createElement('script');
