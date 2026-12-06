@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piano Note Flash Cards</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:wght@600;800&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one paper flash card on top, big transport buttons under it, settings in a grid below. */
+:root{--bg:#e9eef3;--surface:#ffffff;--ink:#16202b;--muted:#566676;--line:#cfd8e1;--accent:#0b7a75;--on-accent:#ffffff;--hl:#ffcf4a;--paper:#fffdf6;--paper-ink:#1b1b1b;
+--display:"Bricolage Grotesque","Trebuchet MS",sans-serif;--body:"Atkinson Hyperlegible",system-ui,sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10161c;--surface:#1a232c;--ink:#e8eef3;--muted:#9aa9b7;--line:#2e3b47;--accent:#3fc1b9;--on-accent:#06201f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10161c;--surface:#1a232c;--ink:#e8eef3;--muted:#9aa9b7;--line:#2e3b47;--accent:#3fc1b9;--on-accent:#06201f;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.45 var(--body);-webkit-tap-highlight-color:transparent}
+main{max-width:1000px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:16px}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+
+<style>
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font:800 26px/1.1 var(--display);margin:0;text-wrap:balance}
+header p{margin:0;color:var(--muted)}
+</style>
+<header>
+  <h1>Piano Note Flash Cards</h1>
+  <p>Read the card, then play it on the piano.</p>
+</header>
+
+<style>
+.card{background:var(--paper);color:var(--paper-ink);border-radius:18px;border:1px solid var(--line);box-shadow:0 6px 18px rgba(0,0,0,.10);padding:14px 14px 12px}
+.stage{position:relative}
+#staff{position:relative;z-index:1;min-height:150px}
+#staff svg{display:block}
+#cursor{position:absolute;top:0;bottom:0;width:52px;margin-left:-26px;background:var(--hl);opacity:.55;border-radius:12px;z-index:0;display:none}
+#labels{position:relative;height:74px;margin-top:2px}
+.chip{position:absolute;top:0;transform:translateX(-50%);text-align:center;white-space:nowrap;padding:4px 8px;border-radius:10px;border:2px solid transparent;line-height:1.15}
+.chip b{display:block;font:800 18px/1.1 var(--display)}
+.chip small{display:block;font-size:13px;color:#5a5a5a}
+.chip .nm{display:none;font:800 20px/1.1 var(--display);color:#0b5f5b;margin-top:2px}
+.names .chip .nm{display:block}
+.chip.on{background:var(--hl);border-color:#b98a00}
+.compact .chip{padding:3px 4px}
+.compact .chip small{display:none}
+.compact .chip b{font-size:16px}
+#loadError{display:none;padding:24px;text-align:center}
+#keys{display:none;margin-top:8px;padding-top:10px;border-top:1px dashed #d8d2c0}
+#keys svg{display:block;margin:0 auto}
+.kd circle{fill:#0b7a75}.kd text{fill:#fff;font-family:var(--display);font-weight:800}
+.kd.on circle{fill:#ffcf4a;stroke:#b98a00;stroke-width:2}.kd.on text{fill:#1b1b1b}
+.status{display:flex;align-items:center;gap:14px;border-top:1px dashed #d8d2c0;margin-top:6px;padding-top:10px;min-height:58px}
+#count{font:800 40px/1 var(--display);min-width:48px;height:48px;display:grid;place-items:center;border-radius:12px;background:#f0ead8}
+#count.live{background:var(--hl)}
+#statusText{font-size:18px}
+</style>
+<section class="card" aria-label="Flash card">
+  <div class="stage">
+    <div id="cursor"></div>
+    <div id="staff"></div>
+    <div id="loadError">The music notation could not load. Check the internet connection and reload the page.</div>
+  </div>
+  <div id="labels"></div>
+  <div id="keys" aria-label="Piano keys to press"></div>
+  <div class="status">
+    <div id="count" aria-hidden="true">&nbsp;</div>
+    <div id="statusText" aria-live="polite">Read the notes. The label under each note says how long to hold it.</div>
+  </div>
+</section>
+
+<style>
+.transport{display:grid;grid-template-columns:repeat(6,1fr);gap:10px}
+.transport button{min-height:60px;border-radius:14px;border:2px solid var(--line);background:var(--surface);font:800 18px/1.1 var(--display);padding:8px}
+.transport .primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.transport button[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 2px var(--accent)}
+.transport button:disabled{opacity:.45;cursor:default}
+.transport small{display:block;font:400 13px/1.2 var(--body);opacity:.85;margin-top:3px}
+@media (max-width:820px){.transport{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:480px){.transport{grid-template-columns:repeat(2,1fr)}}
+</style>
+<section class="transport" aria-label="Controls">
+  <button id="btnHear" class="primary" type="button">Hear it<small>notes + metronome</small></button>
+  <button id="btnTurn" type="button">My turn<small>metronome only</small></button>
+  <button id="btnNames" type="button" aria-pressed="false">Show answer<small>note letters</small></button>
+  <button id="btnKeys" type="button" aria-pressed="false">Show piano<small>keys to press</small></button>
+  <button id="btnNew" type="button">New card<small>next one</small></button>
+  <button id="btnRandom" type="button">Randomize<small>mix up the settings</small></button>
+</section>
+
+<style>
+.settings{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 24px}
+@media (max-width:640px){.settings{grid-template-columns:1fr}}
+.field h2{font:600 15px/1.2 var(--display);margin:0 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.step{width:48px;height:48px;border-radius:12px;border:2px solid var(--line);background:var(--bg);font:800 24px/1 var(--display)}
+.big{font:800 28px/1 var(--display);min-width:44px;text-align:center;font-variant-numeric:tabular-nums}
+.unit{color:var(--muted)}
+input[type=range]{flex:1;min-width:140px;height:40px;accent-color:var(--accent)}
+.opt{min-height:46px;padding:6px 14px;border-radius:12px;border:2px solid var(--line);background:var(--bg);text-align:left;line-height:1.15}
+.opt b{font-weight:700}
+.opt small{display:block;color:var(--muted);font-size:13px}
+.opt[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.opt[aria-pressed="true"] small{color:inherit;opacity:.9}
+.wide{grid-column:1/-1}
+</style>
+<section class="settings" aria-label="Settings">
+  <div class="field">
+    <h2>Notes on the card</h2>
+    <div class="row">
+      <button class="step" id="nMinus" type="button" aria-label="Fewer notes">&minus;</button>
+      <span class="big" id="nVal">4</span>
+      <button class="step" id="nPlus" type="button" aria-label="More notes">+</button>
+      <span class="unit">notes (1 to 8)</span>
+    </div>
+  </div>
+  <div class="field">
+    <h2>Metronome speed</h2>
+    <div class="row">
+      <button class="step" id="tMinus" type="button" aria-label="Slower">&minus;</button>
+      <span class="big" id="tVal">70</span>
+      <button class="step" id="tPlus" type="button" aria-label="Faster">+</button>
+      <span class="unit">beats per minute</span>
+      <input type="range" id="tempo" min="40" max="160" step="2" value="70" aria-label="Metronome speed">
+    </div>
+  </div>
+  <div class="field wide">
+    <h2>Note lengths to include</h2>
+    <div class="row" id="durs"></div>
+  </div>
+  <div class="field">
+    <h2>Hand</h2>
+    <div class="row" id="clefs">
+      <button class="opt" type="button" data-v="treble"><b>Right hand</b><small>treble clef</small></button>
+      <button class="opt" type="button" data-v="bass"><b>Left hand</b><small>bass clef</small></button>
+    </div>
+  </div>
+  <div class="field">
+    <h2>Which notes</h2>
+    <div class="row" id="ranges">
+      <button class="opt" type="button" data-v="five"><b>5 notes</b><small>C D E F G</small></button>
+      <button class="opt" type="button" data-v="octave"><b>8 notes</b><small>C up to C</small></button>
+      <button class="opt" type="button" data-v="staff"><b>Whole staff</b><small>hardest</small></button>
+    </div>
+  </div>
+  <div class="field">
+    <h2>Sharps and flats</h2>
+    <div class="row" id="accs">
+      <button class="opt" type="button" data-v="none"><b>None</b><small>plain notes</small></button>
+      <button class="opt" type="button" data-v="some"><b>Some</b><small>&#9839; &#9837; now and then</small></button>
+      <button class="opt" type="button" data-v="lots"><b>Lots</b><small>about half the notes</small></button>
+    </div>
+  </div>
+  <div class="field">
+    <h2>Transpose this card</h2>
+    <div class="row">
+      <button class="step" id="trMinus" type="button" aria-label="Transpose down a half step">&minus;</button>
+      <span class="big" id="trVal">0</span>
+      <button class="step" id="trPlus" type="button" aria-label="Transpose up a half step">+</button>
+      <span class="unit" id="trUnit">half steps (0 = as written)</span>
+    </div>
+  </div>
+</section>
+
+</main>
+<script src="https://cdn.jsdelivr.net/npm/vexflow@4.2.2/build/cjs/vexflow.js"></script>
+<script>
+(function(){
+'use strict';
+var $=function(id){return document.getElementById(id);};
+
+var DUR={
+  w:{beats:4,label:'4 beats',name:'whole',frac:'1'},
+  hd:{beats:3,label:'3 beats',name:'dotted half',frac:'3/4'},
+  h:{beats:2,label:'2 beats',name:'half',frac:'1/2'},
+  q:{beats:1,label:'1 beat',name:'quarter',frac:'1/4'},
+  '8':{beats:0.5,label:'½ beat',name:'eighth',frac:'1/8'}
+};
+var DUR_ORDER=['w','hd','h','q','8'];
+var POOLS={
+  treble:{
+    five:['c/4','d/4','e/4','f/4','g/4'],
+    octave:['c/4','d/4','e/4','f/4','g/4','a/4','b/4','c/5'],
+    staff:['c/4','d/4','e/4','f/4','g/4','a/4','b/4','c/5','d/5','e/5','f/5','g/5','a/5']
+  },
+  bass:{
+    five:['c/3','d/3','e/3','f/3','g/3'],
+    octave:['c/3','d/3','e/3','f/3','g/3','a/3','b/3','c/4'],
+    staff:['e/2','f/2','g/2','a/2','b/2','c/3','d/3','e/3','f/3','g/3','a/3','b/3','c/4']
+  }
+};
+var SEMI={c:0,d:2,e:4,f:5,g:7,a:9,b:11};
+
+var state={n:4,tempo:70,durs:['h','q','w'],clef:'treble',range:'five',acc:'none',tr:0,names:false};
+var ACC_P={none:0,some:0.25,lots:0.5};
+var SHARP=['c','c#','d','d#','e','f','f#','g','g#','a','a#','b'];
+var FLAT=['c','db','d','eb','e','f','gb','g','ab','a','bb','b'];
+try{
+  var saved=JSON.parse(localStorage.getItem('noteCards.v1')||'null');
+  if(saved&&typeof saved==='object'){
+    if(saved.n>=1&&saved.n<=8)state.n=saved.n|0;
+    if(saved.tempo>=40&&saved.tempo<=160)state.tempo=saved.tempo|0;
+    if(Array.isArray(saved.durs)){var d=saved.durs.filter(function(x){return DUR[x];});if(d.length)state.durs=d;}
+    if(POOLS[saved.clef])state.clef=saved.clef;
+    if(POOLS.treble[saved.range])state.range=saved.range;
+    if(ACC_P[saved.acc]!=null)state.acc=saved.acc;
+    if(saved.tr>=-7&&saved.tr<=7)state.tr=saved.tr|0;
+  }
+}catch(e){}
+function save(){try{localStorage.setItem('noteCards.v1',JSON.stringify({n:state.n,tempo:state.tempo,durs:state.durs,clef:state.clef,range:state.range,acc:state.acc,tr:state.tr}));}catch(e){}}
+
+var card=[];      // [{key,dur}]
+var xs=[];        // pixel x of each note centre
+var run=null, raf=0, ac=null;
+
+function rnd(n){return Math.floor(Math.random()*n);}
+function freq(midi){return 440*Math.pow(2,(midi-69)/12);}
+/* the note as shown on the card, after transposition */
+function shown(c){
+  var midi=12*(c.oct+1)+SEMI[c.letter]+(c.acc==='#'?1:c.acc==='b'?-1:0);
+  if(state.tr===0)return {letter:c.letter,acc:c.acc,oct:c.oct,midi:midi};
+  var m=midi+state.tr, nm=(state.tr>0?SHARP:FLAT)[((m%12)+12)%12];
+  return {letter:nm.charAt(0),acc:nm.slice(1),oct:Math.floor(m/12)-1,midi:m};
+}
+function pickAcc(letter){
+  if(Math.random()>=ACC_P[state.acc])return '';
+  var canSharp='cdfga'.indexOf(letter)>=0, canFlat='degab'.indexOf(letter)>=0;
+  if(canSharp&&canFlat)return rnd(2)?'#':'b';
+  return canSharp?'#':'b';
+}
+
+function newCard(){
+  stop();
+  var pool=POOLS[state.clef][state.range], i=rnd(pool.length), out=[];
+  for(var k=0;k<state.n;k++){
+    if(k>0){
+      var step=(rnd(3)+1)*(rnd(2)?1:-1);
+      if(Math.random()<0.15)step=0;
+      var j=i+step;
+      if(j<0||j>=pool.length)j=i-step;
+      i=Math.max(0,Math.min(pool.length-1,j));
+    }
+    var pk=pool[i].split('/');
+    out.push({letter:pk[0],oct:parseInt(pk[1],10),acc:pickAcc(pk[0]),dur:state.durs[rnd(state.durs.length)]});
+  }
+  card=out;
+  setNames(false);
+  state.keys=false;$('btnKeys').setAttribute('aria-pressed','false');
+  render();
+  idle();
+}
+
+function render(){
+  var host=$('staff'), labels=$('labels');
+  host.innerHTML='';labels.innerHTML='';xs=[];
+  if(!window.Vex||!Vex.Flow){$('loadError').style.display='block';return;}
+  var VF=Vex.Flow, n=card.length;
+  var W=host.clientWidth||600;
+  var logicalW=Math.max(300,110+n*72);
+  var s=Math.min(2.4,W/logicalW);
+  var H=Math.round(182*s);
+  var r=new VF.Renderer(host,VF.Renderer.Backends.SVG);
+  r.resize(W,H);
+  var ctx=r.getContext();
+  ctx.scale(s,s);
+  var stave=new VF.Stave(6,38,W/s-12);
+  stave.addClef(state.clef);
+  stave.setContext(ctx).draw();
+  var altered={}, names=[];
+  var notes=card.map(function(c){
+    var sh=shown(c), slot=sh.letter+sh.oct;
+    var sn=new VF.StaveNote({clef:state.clef,keys:[sh.letter+sh.acc+'/'+sh.oct],duration:c.dur,auto_stem:true});
+    var sign=sh.acc||(altered[slot]?'n':'');
+    if(sh.acc)altered[slot]=1;else delete altered[slot];
+    if(sign){try{sn.addModifier(new VF.Accidental(sign),0);}catch(e){}}
+    names.push(sh.letter.toUpperCase()+(sh.acc==='#'?'\u266F':sh.acc==='b'?'\u266D':''));
+    if(c.dur==='hd'){
+      try{
+        if(VF.Dot&&VF.Dot.buildAndAttach)VF.Dot.buildAndAttach([sn],{all:true});
+        else if(sn.addDotToAll)sn.addDotToAll();
+      }catch(e){}
+    }
+    return sn;
+  });
+  VF.Formatter.FormatAndDraw(ctx,stave,notes);
+  xs=notes.map(function(nt){return (nt.getAbsoluteX()+6)*s;});
+  var gap=n>1?(xs[n-1]-xs[0])/(n-1):999;
+  labels.className=(gap<84?'compact ':'')+(state.names?'names':'');
+  card.forEach(function(c,i){
+    var d=DUR[c.dur], el=document.createElement('div');
+    el.className='chip';el.style.left=xs[i]+'px';
+    el.innerHTML='<b>'+d.label+'</b><small>'+d.name+' note</small><span class="nm">'+names[i]+'</span>';
+    labels.appendChild(el);
+  });
+  $('cursor').style.width=Math.round(30*s)+'px';
+  $('cursor').style.marginLeft=(-Math.round(15*s))+'px';
+  drawKeys();
+}
+
+/* piano picture with a numbered dot on each key to press */
+function drawKeys(){
+  var host=$('keys');host.innerHTML='';
+  if(!state.keys||!card.length){host.style.display='none';return;}
+  host.style.display='block';
+  var ms=card.map(function(c){return shown(c).midi;});
+  var lo=Math.floor(Math.min.apply(null,ms)/12)*12, hi=Math.floor(Math.max.apply(null,ms)/12)*12+11;
+  if(hi-lo<23)hi=lo+23;
+  var WH=[0,2,4,5,7,9,11], whiteX={}, nW=0, m;
+  for(m=lo;m<=hi;m++){if(WH.indexOf(m%12)>=0){whiteX[m]=nW;nW++;}}
+  var W=host.clientWidth||600, ww=Math.min(58,W/nW), hgt=Math.min(160,ww*4.2);
+  var bw=ww*0.6, bh=hgt*0.62, total=ww*nW;
+  var where={};
+  ms.forEach(function(v,i){(where[v]=where[v]||[]).push(i+1);});
+  var svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+total+'" height="'+(hgt+20)+'" viewBox="0 0 '+total+' '+(hgt+20)+'">';
+  var dots='', blacks='';
+  function dot(cx,cy,r,list){
+    var txt=list.join(','), fs=r*(txt.length>3?0.62:txt.length>1?0.85:1.25);
+    return '<g class="kd" data-i=",'+txt+',"><circle cx="'+cx+'" cy="'+cy+'" r="'+r+'"/><text x="'+cx+'" y="'+cy+'" font-size="'+fs+'" text-anchor="middle" dominant-baseline="central">'+txt+'</text></g>';
+  }
+  for(m=lo;m<=hi;m++){
+    if(whiteX[m]!=null){
+      var x=whiteX[m]*ww;
+      svg+='<rect x="'+(x+0.5)+'" y="0.5" width="'+(ww-1)+'" height="'+(hgt-1)+'" rx="3" fill="#fff" stroke="#333"/>';
+      if(where[m])dots+=dot(x+ww/2,hgt-ww*0.55,Math.min(ww*0.36,17),where[m]);
+      if(m===60)dots+='<text x="'+(x+ww/2)+'" y="'+(hgt+15)+'" font-size="12" text-anchor="middle" fill="#5a5a5a">middle C</text>';
+    }else{
+      var bx=(whiteX[m-1]+1)*ww-bw/2;
+      blacks+='<rect x="'+bx+'" y="0" width="'+bw+'" height="'+bh+'" rx="2" fill="#222"/>';
+      if(where[m])dots+=dot(bx+bw/2,bh-bw*0.6,bw*0.44,where[m]);
+    }
+  }
+  host.innerHTML=svg+blacks+dots+'</svg>';
+}
+function setKeys(on){
+  state.keys=on;
+  $('btnKeys').setAttribute('aria-pressed',on?'true':'false');
+  drawKeys();
+}
+
+function setNames(on){
+  state.names=on;
+  $('btnNames').setAttribute('aria-pressed',on?'true':'false');
+  $('labels').classList.toggle('names',on);
+}
+
+/* ---------- status + highlight ---------- */
+var lastKey='';
+function show(count,text,live,idx){
+  var key=count+'|'+text+'|'+idx;
+  if(key===lastKey)return;lastKey=key;
+  $('count').textContent=count||' ';
+  $('count').classList.toggle('live',!!live);
+  $('statusText').textContent=text;
+  var chips=$('labels').children;
+  for(var i=0;i<chips.length;i++)chips[i].classList.toggle('on',i===idx);
+  var kd=document.querySelectorAll('#keys .kd');
+  for(var k=0;k<kd.length;k++)kd[k].classList.toggle('on',idx>=0&&kd[k].getAttribute('data-i').indexOf(','+(idx+1)+',')>=0);
+  var cur=$('cursor');
+  if(idx>=0&&xs[idx]!=null){cur.style.left=xs[idx]+'px';cur.style.display='block';}
+  else cur.style.display='none';
+}
+function idle(){show('', 'Read the notes. The label under each note says how long to hold it.',false,-1);}
+
+/* ---------- sound ---------- */
+function audio(){
+  if(!ac){var C=window.AudioContext||window.webkitAudioContext;if(!C)return null;ac=new C();}
+  if(ac.state==='suspended'){try{ac.resume();}catch(e){}}
+  return ac;
+}
+function click(out,t,strong){
+  var o=ac.createOscillator(),g=ac.createGain();
+  o.type='square';o.frequency.value=strong?1700:1150;
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(strong?0.22:0.14,t+0.003);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+0.06);
+  o.connect(g);g.connect(out);o.start(t);o.stop(t+0.08);
+}
+function tone(out,f,t,len){
+  var g=ac.createGain();
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(0.5,t+0.012);
+  g.gain.exponentialRampToValueAtTime(0.12,t+len*0.9);
+  g.gain.linearRampToValueAtTime(0.0001,t+len*0.98);
+  g.connect(out);
+  [[1,'triangle',1],[2,'sine',0.28],[3,'sine',0.08]].forEach(function(h){
+    var o=ac.createOscillator(),hg=ac.createGain();
+    o.type=h[1];o.frequency.value=f*h[0];hg.gain.value=h[2];
+    o.connect(hg);hg.connect(g);o.start(t);o.stop(t+len);
+  });
+}
+
+function start(withNotes){
+  stop();
+  if(!card.length)return;
+  if(!audio()){show('','This browser cannot play sound.',false,-1);return;}
+  var beat=60/state.tempo, t0=ac.currentTime+0.15, begin=t0+4*beat;
+  var master=ac.createGain();master.gain.value=0.9;master.connect(ac.destination);
+  var starts=[],t=begin,total=0;
+  card.forEach(function(c){starts.push(t);var len=DUR[c.dur].beats*beat;if(withNotes)tone(master,freq(shown(c).midi),t,len);t+=len;total+=DUR[c.dur].beats;});
+  var clicks=4+Math.ceil(total-0.001);
+  for(var b=0;b<clicks;b++)click(master,t0+b*beat,b<4&&b===0);
+  run={master:master,t0:t0,begin:begin,beat:beat,starts:starts,end:t,withNotes:withNotes};
+  $('btnHear').firstChild.nodeValue=withNotes?'Stop':'Hear it';
+  $('btnTurn').firstChild.nodeValue=withNotes?'My turn':'Stop';
+  raf=requestAnimationFrame(tick);
+}
+function stop(){
+  if(run){try{run.master.gain.value=0;run.master.disconnect();}catch(e){}}
+  var was=run;run=null;
+  if(raf)cancelAnimationFrame(raf);raf=0;
+  $('btnHear').firstChild.nodeValue='Hear it';
+  $('btnTurn').firstChild.nodeValue='My turn';
+  if(was)idle();
+}
+function tick(){
+  if(!run)return;
+  var now=ac.currentTime;
+  if(now>=run.end){stop();return;}
+  if(now<run.begin){
+    var b=Math.max(0,Math.floor((now-run.t0)/run.beat));
+    show(String(Math.min(4,b+1)),'Get ready… count 1, 2, 3, 4',false,-1);
+  }else{
+    var i=0;
+    while(i<card.length-1&&now>=run.starts[i+1])i++;
+    var d=DUR[card[i].dur], inBeat=Math.floor((now-run.starts[i])/run.beat+0.0001)+1;
+    var total=Math.max(1,Math.ceil(d.beats));
+    var verb=run.withNotes?'Listen':'Play';
+    show(String(Math.min(total,inBeat)),verb+' note '+(i+1)+' of '+card.length+': hold for '+d.label+' ('+d.name+' note)',true,i);
+  }
+  raf=requestAnimationFrame(tick);
+}
+
+/* ---------- controls ---------- */
+function pressGroup(id,val){
+  var kids=$(id).children;
+  for(var i=0;i<kids.length;i++)kids[i].setAttribute('aria-pressed',kids[i].getAttribute('data-v')===val?'true':'false');
+}
+function syncUI(){
+  $('nVal').textContent=state.n;
+  $('tVal').textContent=state.tempo;$('tempo').value=state.tempo;
+  pressGroup('clefs',state.clef);pressGroup('ranges',state.range);pressGroup('accs',state.acc);
+  $('trVal').textContent=(state.tr>0?'+':state.tr<0?'\u2212':'')+Math.abs(state.tr);
+  $('trUnit').textContent=state.tr===0?'half steps (0 = as written)':'half step'+(Math.abs(state.tr)===1?'':'s')+(state.tr>0?' higher':' lower');
+  var kids=$('durs').children;
+  for(var i=0;i<kids.length;i++)kids[i].setAttribute('aria-pressed',state.durs.indexOf(kids[i].getAttribute('data-v'))>=0?'true':'false');
+}
+DUR_ORDER.forEach(function(k){
+  var b=document.createElement('button');b.type='button';b.className='opt';b.setAttribute('data-v',k);
+  b.innerHTML='<b>'+DUR[k].frac+' &middot; '+DUR[k].name+'</b><small>'+DUR[k].label+'</small>';
+  b.addEventListener('click',function(){
+    var i=state.durs.indexOf(k);
+    if(i>=0){if(state.durs.length===1)return;state.durs.splice(i,1);}else state.durs.push(k);
+    save();syncUI();newCard();
+  });
+  $('durs').appendChild(b);
+});
+function setN(v){state.n=Math.max(1,Math.min(8,v));save();syncUI();newCard();}
+function setTempo(v){state.tempo=Math.max(40,Math.min(160,v));save();syncUI();if(run)stop();}
+$('nMinus').addEventListener('click',function(){setN(state.n-1);});
+$('nPlus').addEventListener('click',function(){setN(state.n+1);});
+$('tMinus').addEventListener('click',function(){setTempo(state.tempo-4);});
+$('tPlus').addEventListener('click',function(){setTempo(state.tempo+4);});
+$('tempo').addEventListener('input',function(e){setTempo(parseInt(e.target.value,10)||70);});
+[['clefs','clef'],['ranges','range'],['accs','acc']].forEach(function(g){
+  $(g[0]).addEventListener('click',function(e){
+    var b=e.target.closest('button');if(!b)return;
+    state[g[1]]=b.getAttribute('data-v');save();syncUI();newCard();
+  });
+});
+$('btnHear').addEventListener('click',function(){if(run&&run.withNotes)stop();else start(true);});
+$('btnTurn').addEventListener('click',function(){if(run&&!run.withNotes)stop();else start(false);});
+$('btnNames').addEventListener('click',function(){setNames(!state.names);});
+$('btnKeys').addEventListener('click',function(){setKeys(!state.keys);});
+$('btnNew').addEventListener('click',newCard);
+function setTr(v){state.tr=Math.max(-7,Math.min(7,v));save();syncUI();stop();render();idle();}
+$('trMinus').addEventListener('click',function(){setTr(state.tr-1);});
+$('trPlus').addEventListener('click',function(){setTr(state.tr+1);});
+$('btnRandom').addEventListener('click',function(){
+  state.n=2+rnd(7);
+  state.tempo=50+2*rnd(36);
+  var d=DUR_ORDER.filter(function(){return Math.random()<0.5;});
+  state.durs=d.length?d:['q'];
+  state.acc=['none','some','lots'][rnd(3)];
+  state.tr=rnd(11)-5;
+  save();syncUI();newCard();
+});
+
+var rz=0,lastW=0;
+window.addEventListener('resize',function(){
+  clearTimeout(rz);
+  rz=setTimeout(function(){var w=$('staff').clientWidth;if(w!==lastW){lastW=w;stop();render();}},150);
+});
+
+function boot(){syncUI();newCard();lastW=$('staff').clientWidth;}
+if(window.Vex&&Vex.Flow)boot();
+else{
+  var s2=document.createElement('script');
+  s2.src='https://unpkg.com/vexflow@4.2.2/build/cjs/vexflow.js';
+  s2.onload=boot;
+  s2.onerror=function(){syncUI();$('loadError').style.display='block';};
+  document.head.appendChild(s2);
+}
+})();
+</script>
+</body>
+</html>
