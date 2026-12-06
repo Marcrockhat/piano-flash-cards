@@ -4,9 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Piano Note Flash Cards</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:wght@600;800&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#0b7a75">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
+/* Fonts and the notation library are bundled so the page works offline and inside the Android app. */
+@font-face{font-family:"Atkinson Hyperlegible";font-style:normal;font-weight:400;font-display:swap;src:url(fonts/atkinson-hyperlegible-400.woff2) format("woff2")}
+@font-face{font-family:"Atkinson Hyperlegible";font-style:normal;font-weight:700;font-display:swap;src:url(fonts/atkinson-hyperlegible-700.woff2) format("woff2")}
+@font-face{font-family:"Bricolage Grotesque";font-style:normal;font-weight:600 800;font-stretch:100%;font-display:swap;src:url(fonts/bricolage-grotesque.woff2) format("woff2")}
 /* Layout idea: the page fills exactly one screen. The paper flash card on top grows to use the free space, big transport
    buttons sit under it. Settings sit below when the screen is tall enough, otherwise they open as a panel. */
 :root{--bg:#e9eef3;--surface:#ffffff;--ink:#16202b;--muted:#566676;--line:#cfd8e1;--accent:#0b7a75;--on-accent:#ffffff;--hl:#ffcf4a;--paper:#fffdf6;--paper-ink:#1b1b1b;
@@ -78,7 +84,7 @@ header p{margin:0;color:var(--muted)}
   <div class="stage" id="stage">
     <div id="cursor"></div>
     <div id="staff"></div>
-    <div id="loadError">The music notation could not load. Check the internet connection and reload the page.</div>
+    <div id="loadError">The music notation could not load. Reload the page.</div>
   </div>
   <div id="labels"></div>
   <div id="keys" aria-label="Piano keys to press"></div>
@@ -199,7 +205,7 @@ input[type=range]{flex:1;min-width:140px;height:40px;accent-color:var(--accent)}
 </div>
 
 </main>
-<script src="https://cdn.jsdelivr.net/npm/vexflow@4.2.2/build/cjs/vexflow.js"></script>
+<script src="vendor/vexflow.js"></script>
 <script>
 (function(){
 'use strict';
@@ -580,12 +586,11 @@ if(window.ResizeObserver)new ResizeObserver(onResize).observe($('stage'));
 
 function boot(){syncUI();newCard();}
 if(window.Vex&&Vex.Flow)boot();
-else{
-  var s2=document.createElement('script');
-  s2.src='https://unpkg.com/vexflow@4.2.2/build/cjs/vexflow.js';
-  s2.onload=boot;
-  s2.onerror=function(){syncUI();$('loadError').style.display='block';};
-  document.head.appendChild(s2);
+else{syncUI();$('loadError').style.display='block';}
+
+/* keep a copy for offline use (web only; the Android app already carries its files) */
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform())){
+  window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});
 }
 })();
 </script>
