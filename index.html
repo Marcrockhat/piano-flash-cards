@@ -156,12 +156,12 @@ input[type=range]{flex:1;min-width:140px;height:40px;accent-color:var(--accent)}
     </div>
   </div>
   <div class="field">
-    <h2>Transpose this card</h2>
+    <h2>Key signature</h2>
     <div class="row">
-      <button class="step" id="trMinus" type="button" aria-label="Transpose down a half step">&minus;</button>
-      <span class="big" id="trVal">0</span>
-      <button class="step" id="trPlus" type="button" aria-label="Transpose up a half step">+</button>
-      <span class="unit" id="trUnit">half steps (0 = as written)</span>
+      <button class="step" id="trMinus" type="button" aria-label="Key down a half step">&minus;</button>
+      <span class="big" id="trVal">C</span>
+      <button class="step" id="trPlus" type="button" aria-label="Key up a half step">+</button>
+      <span class="unit" id="trUnit">major &middot; no sharps or flats</span>
     </div>
   </div>
 </section>
@@ -219,13 +219,25 @@ var run=null, raf=0, ac=null;
 
 function rnd(n){return Math.floor(Math.random()*n);}
 function freq(midi){return 440*Math.pow(2,(midi-69)/12);}
-/* the note as shown on the card, after transposition */
+/* Keys reachable by transposing C major: half steps -> [VexFlow key, letter steps, sharps(+)/flats(-)] */
+var LET='cdefgab';
+var KEYS={'-7':['F',-4,-1],'-6':['Gb',-3,-6],'-5':['G',-3,1],'-4':['Ab',-2,-4],'-3':['A',-2,3],'-2':['Bb',-1,-2],'-1':['B',-1,5],
+  '0':['C',0,0],'1':['Db',1,-5],'2':['D',1,2],'3':['Eb',2,-3],'4':['E',2,4],'5':['F',3,-1],'6':['F#',3,6],'7':['G',4,1]};
+var ALT={'-2':'bb','-1':'b','0':'','1':'#','2':'##'};
+/* the note as shown on the card: moved by letter steps so it is spelled in the new key */
 function shown(c){
-  var midi=12*(c.oct+1)+SEMI[c.letter]+(c.acc==='#'?1:c.acc==='b'?-1:0);
-  if(state.tr===0)return {letter:c.letter,acc:c.acc,oct:c.oct,midi:midi};
-  var m=midi+state.tr, nm=(state.tr>0?SHARP:FLAT)[((m%12)+12)%12];
-  return {letter:nm.charAt(0),acc:nm.slice(1),oct:Math.floor(m/12)-1,midi:m};
+  var k=KEYS[state.tr], midi=12*(c.oct+1)+SEMI[c.letter]+(c.acc==='#'?1:c.acc==='b'?-1:0)+state.tr;
+  var di=c.oct*7+LET.indexOf(c.letter)+k[1], letter=LET.charAt(((di%7)+7)%7), oct=Math.floor(di/7);
+  var alt=midi-(12*(oct+1)+SEMI[letter]);
+  return {letter:letter,acc:ALT[alt]||'',oct:oct,midi:midi};
 }
+/* which letters the key signature already sharpens or flattens */
+function keySigMap(){
+  var m={};
+  LET.split('').forEach(function(l){var sh=shown({letter:l,acc:'',oct:4});m[sh.letter]=sh.acc;});
+  return m;
+}
+function accText(a){return a.replace(/#/g,'\u266F').replace(/b/g,'\u266D');}
 function pickAcc(letter){
   if(Math.random()>=ACC_P[state.acc])return '';
   var canSharp='cdfga'.indexOf(letter)>=0, canFlat='degab'.indexOf(letter)>=0;
@@ -260,7 +272,8 @@ function render(){
   if(!window.Vex||!Vex.Flow){$('loadError').style.display='block';return;}
   var VF=Vex.Flow, n=card.length;
   var W=host.clientWidth||600;
-  var logicalW=Math.max(300,110+n*72);
+  var ksN=Math.abs(KEYS[state.tr][2]);
+  var logicalW=Math.max(300,110+ksN*11+n*72);
   var s=Math.min(2.4,W/logicalW);
   var H=Math.round(182*s);
   var r=new VF.Renderer(host,VF.Renderer.Backends.SVG);
@@ -269,15 +282,17 @@ function render(){
   ctx.scale(s,s);
   var stave=new VF.Stave(6,38,W/s-12);
   stave.addClef(state.clef);
+  if(ksN)stave.addKeySignature(KEYS[state.tr][0]);
   stave.setContext(ctx).draw();
-  var altered={}, names=[];
+  var altered={}, names=[], ks=keySigMap();
   var notes=card.map(function(c){
     var sh=shown(c), slot=sh.letter+sh.oct;
     var sn=new VF.StaveNote({clef:state.clef,keys:[sh.letter+sh.acc+'/'+sh.oct],duration:c.dur,auto_stem:true});
-    var sign=sh.acc||(altered[slot]?'n':'');
-    if(sh.acc)altered[slot]=1;else delete altered[slot];
+    var cur=altered[slot]!=null?altered[slot]:ks[sh.letter];
+    var sign=sh.acc!==cur?(sh.acc||'n'):'';
+    altered[slot]=sh.acc;
     if(sign){try{sn.addModifier(new VF.Accidental(sign),0);}catch(e){}}
-    names.push(sh.letter.toUpperCase()+(sh.acc==='#'?'\u266F':sh.acc==='b'?'\u266D':''));
+    names.push(sh.letter.toUpperCase()+accText(sh.acc));
     if(c.dur==='hd'){
       try{
         if(VF.Dot&&VF.Dot.buildAndAttach)VF.Dot.buildAndAttach([sn],{all:true});
@@ -443,8 +458,9 @@ function syncUI(){
   $('nVal').textContent=state.n;
   $('tVal').textContent=state.tempo;$('tempo').value=state.tempo;
   pressGroup('clefs',state.clef);pressGroup('ranges',state.range);pressGroup('accs',state.acc);
-  $('trVal').textContent=(state.tr>0?'+':state.tr<0?'\u2212':'')+Math.abs(state.tr);
-  $('trUnit').textContent=state.tr===0?'half steps (0 = as written)':'half step'+(Math.abs(state.tr)===1?'':'s')+(state.tr>0?' higher':' lower');
+  var kk=KEYS[state.tr], kn=Math.abs(kk[2]);
+  $('trVal').textContent=kk[0].charAt(0)+accText(kk[0].slice(1));
+  $('trUnit').textContent='major \u00B7 '+(kn?kn+(kk[2]>0?' sharp':' flat')+(kn===1?'':'s'):'no sharps or flats')+(state.tr?' \u00B7 '+(state.tr>0?'+':'\u2212')+Math.abs(state.tr)+' half step'+(Math.abs(state.tr)===1?'':'s'):'');
   var kids=$('durs').children;
   for(var i=0;i<kids.length;i++)kids[i].setAttribute('aria-pressed',state.durs.indexOf(kids[i].getAttribute('data-v'))>=0?'true':'false');
 }
